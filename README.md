@@ -67,13 +67,13 @@ Download the latest release from [Releases](https://github.com/Haidarsf/overseer
 - **Windows 10 and 11**: `Overseer-Setup-<version>-x64.exe` installs Overseer for your user account (no administrator rights needed), adds it to the Start menu, and can start it when you sign in. Uninstalling removes the hooks and status line Overseer added to Claude Code and asks whether to delete its own data. A portable `.zip` is also available.
 - **macOS and Linux**: unpack the `.tar.gz` and run `Overseer`.
 
-Every build is self-contained, so nothing else is needed.
+Overseer is a single file. It draws its window with the web view your system already has: WebView2 on Windows (part of Windows 11 and up-to-date Windows 10), WebKit on macOS, and WebKitGTK on Linux.
 
 **Updating:** Settings → Updates → **Check for updates** (also in the Help menu). If you installed with the Windows installer, **Download and install** fetches the new installer, verifies its SHA-256 checksum, installs it quietly and restarts Overseer. On macOS, Linux and the portable `.zip`, it opens the download page.
 
 - **Windows**: builds aren't code-signed yet, so SmartScreen may warn you. Choose *More info → Run anyway*, or build from source.
 - **macOS**: the app isn't notarized yet. After unpacking, run `xattr -dr com.apple.quarantine overseer-osx-*` or right-click → Open.
-- **Linux**: needs a desktop with a system tray for the tray icon; `notify-send` for notifications.
+- **Linux**: needs WebKitGTK 4.1 (`libwebkit2gtk-4.1-0`) and `libayatana-appindicator3-1`, a desktop with a system tray for the tray icon; `notify-send` for notifications.
 
 Package-manager manifests for winget, Scoop and Homebrew are in [`packaging/`](packaging), ready to submit once there's a signed release.
 
@@ -109,31 +109,26 @@ More detail in [docs/PRIVACY.md](docs/PRIVACY.md).
 
 ## Build from source
 
-You need the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0).
+You need [Rust](https://rustup.rs) 1.85 or newer. On Windows that includes the Visual Studio C++ build tools; on Linux also install `libwebkit2gtk-4.1-dev`, `libayatana-appindicator3-dev`, `librsvg2-dev` and `libxdo-dev` (or your distribution's equivalents).
 
 ```sh
 git clone https://github.com/Haidarsf/overseer.git
 cd overseer
-dotnet test                                   # run the tests
-dotnet run --project src/Overseer.App         # run the app
-dotnet run --project src/Overseer.App -- --demo
+cargo test --workspace                        # run the tests
+cargo run --profile quick -p overseer-app     # run the app
+cargo run --profile quick -p overseer-app -- --demo
+cargo build --release -p overseer-app         # the finished program, in target/release
 ```
 
-Self-contained single-file build:
-
-```sh
-dotnet publish src/Overseer.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:EnableCompressionInSingleFile=true -o out
-```
-
-Use `osx-arm64`, `osx-x64`, `linux-x64` or `linux-arm64` for other systems.
+There is no JavaScript build step and no Node.js: the window's pages are plain files in `crates/app/ui`.
 
 ## How it works
 
 | Piece | What it does |
 | --- | --- |
-| `src/Overseer.Core` | Everything that isn't UI: reads transcripts incrementally with a saved index, watches folders for changes, merges hook and status-line data, edits settings safely, runs the `claude` CLI, alerts, reports, search, redaction. No UI dependencies; fully unit-tested. |
-| `src/Overseer.App` | The [Avalonia](https://avaloniaui.net) app: MVVM view models and XAML views, tray icon, notifications, mini window, command palette, extension loader. |
-| `tests/Overseer.Core.Tests` | xUnit tests with fixture transcripts. |
+| `crates/core` | Everything that isn't UI: reads transcripts incrementally with a saved index, watches folders for changes, merges hook and status-line data, edits settings safely, runs the `claude` CLI, alerts, reports, search, redaction. No UI dependencies; covered by tests. |
+| `crates/app` | The [Tauri](https://tauri.app) app: windows, tray icon, notifications, updater, and the `hook`, `statusline` and `permission` commands. |
+| `crates/app/ui` | The window's pages: plain HTML, CSS and JavaScript. They only draw what `crates/app` sends them. |
 
 See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for the data sources and design, and [docs/EXTENSIONS.md](docs/EXTENSIONS.md) for the experimental extension API.
 

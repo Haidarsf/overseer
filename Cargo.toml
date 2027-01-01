@@ -1,0 +1,34 @@
+[workspace]
+resolver = "2"
+members = ["crates/core", "crates/app"]
+
+[workspace.package]
+version = "0.4.0"
+edition = "2021"
+rust-version = "1.85"
+authors = ["Haidar Saifaldeen"]
+license = "MIT"
+repository = "https://github.com/Haidarsf/overseer"
+
+[workspace.dependencies]
+serde = { version = "1", features = ["derive", "rc"] }
+serde_json = { version = "1", features = ["preserve_order", "raw_value", "float_roundtrip"] }
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = 3
+panic = "unwind"   # a bad session file must not take the app down
+strip = true
+
+# the parser is unusably slow on big transcripts without optimisation, even while developing
+[profile.dev.package."*"]
+opt-level = 2
+
+# for trying things out: nearly as fast as release, much quicker to build (cargo build --profile quick)
+[profile.quick]
+inherits = "release"
+lto = false
+codegen-units = 64
+incremental = true
+strip = false

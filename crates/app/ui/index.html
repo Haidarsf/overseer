@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Overseer</title>
+    <link rel="stylesheet" href="colors.css" />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header id="titlebar"></header>
+    <aside id="side">
+      <nav id="nav" aria-label="Views"></nav>
+      <h2 class="heading">Sessions</h2>
+      <nav id="sessions" aria-label="Sessions"></nav>
+      <div id="hidedone"></div>
+    </aside>
+    <main>
+      <header id="toolbar">
+        <div id="title"></div>
+        <div id="tools"></div>
+      </header>
+      <div id="page"></div>
+    </main>
+    <footer id="status"></footer>
+    <section id="bell" aria-label="Waiting for you" hidden></section>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <dialog id="palette" aria-label="Search or run a command"></dialog>
+    <dialog id="new" aria-label="New session"></dialog>
+    <dialog id="confirm" aria-label="Please confirm"></dialog>
+  </body>
+</html>

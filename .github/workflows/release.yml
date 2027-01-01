@@ -1,6 +1,6 @@
 name: Release
 
-# Push a tag like v0.2.0 to build self-contained apps for every platform and attach them to a GitHub release.
+# Push a tag like v0.4.0 to build Overseer for every platform and attach the builds to a draft GitHub release.
 on:
   push:
     tags: ['v*']
@@ -15,46 +15,55 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # the names are the ones earlier releases used, so package manifests and links keep working
         include:
-          - { os: windows-latest, rid: win-x64,   archive: zip }
-          - { os: windows-latest, rid: win-arm64, archive: zip }
-          - { os: macos-latest,   rid: osx-arm64, archive: tar.gz }
-          - { os: macos-latest,   rid: osx-x64,   archive: tar.gz }
-          - { os: ubuntu-latest,  rid: linux-x64, archive: tar.gz }
-          - { os: ubuntu-latest,  rid: linux-arm64, archive: tar.gz }
+          - { os: windows-latest,   rid: win-x64,     target: x86_64-pc-windows-msvc,    test: true }
+          - { os: windows-latest,   rid: win-arm64,   target: aarch64-pc-windows-msvc }
+          - { os: macos-latest,     rid: osx-arm64,   target: aarch64-apple-darwin,      test: true }
+          - { os: macos-latest,     rid: osx-x64,     target: x86_64-apple-darwin }
+          # the oldest supported Ubuntu, so the build also runs on older distributions
+          - { os: ubuntu-22.04,     rid: linux-x64,   target: x86_64-unknown-linux-gnu,  test: true }
+          - { os: ubuntu-22.04-arm, rid: linux-arm64, target: aarch64-unknown-linux-gnu, test: true }
     runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-
-      - name: Test
-        if: matrix.rid == 'win-x64' || matrix.rid == 'osx-arm64' || matrix.rid == 'linux-x64'
-        run: dotnet test Overseer.sln --configuration Release
-
-      - name: Publish
-        shell: bash
+      - name: Linux libraries
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev
+      - name: Rust
+        run: |
+          rustup toolchain install stable --profile minimal --target ${{ matrix.target }}
+          rustup default stable
+      - name: Version
         run: |
           VERSION="${GITHUB_REF_NAME#v}"
-          [[ "$VERSION" == "$GITHUB_REF_NAME" || -z "$VERSION" ]] && VERSION="0.0.0-dev"
-          dotnet publish src/Overseer.App/Overseer.App.csproj -c Release -r ${{ matrix.rid }} --self-contained true \
-            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -p:DebugType=none \
-            -p:Version="$VERSION" -o "out/overseer-${{ matrix.rid }}"
-          cp README.md LICENSE "out/overseer-${{ matrix.rid }}/"
+          [[ "$GITHUB_REF" == refs/tags/v* ]] || VERSION="0.0.0-dev"
+          echo "OVERSEER_VERSION=$VERSION" >> "$GITHUB_ENV"
+
+      - name: Test
+        if: matrix.test
+        run: cargo test --workspace --locked
+
+      - name: Build
+        run: |
+          cargo build --release --locked -p overseer-app --target ${{ matrix.target }}
+          out="out/overseer-${{ matrix.rid }}"
+          mkdir -p "$out"
+          cp target/${{ matrix.target }}/release/Overseer${{ runner.os == 'Windows' && '.exe' || '' }} README.md LICENSE "$out/"
 
       - name: Package (zip)
-        if: matrix.archive == 'zip'
+        if: runner.os == 'Windows'
         shell: pwsh
         run: |
           Compress-Archive -Path "out/overseer-${{ matrix.rid }}/*" -DestinationPath "overseer-${{ matrix.rid }}.zip"
           (Get-FileHash "overseer-${{ matrix.rid }}.zip" -Algorithm SHA256).Hash.ToLower() + "  overseer-${{ matrix.rid }}.zip" | Out-File -Encoding ascii "overseer-${{ matrix.rid }}.zip.sha256"
 
       - name: Package (tar.gz)
-        if: matrix.archive == 'tar.gz'
-        shell: bash
+        if: runner.os != 'Windows'
         run: |
-          chmod +x "out/overseer-${{ matrix.rid }}/Overseer"
           tar -czf "overseer-${{ matrix.rid }}.tar.gz" -C out "overseer-${{ matrix.rid }}"
           shasum -a 256 "overseer-${{ matrix.rid }}.tar.gz" > "overseer-${{ matrix.rid }}.tar.gz.sha256"
 
@@ -63,8 +72,8 @@ jobs:
         shell: pwsh
         run: |
           choco install innosetup -y --no-progress
-          $v = $env:GITHUB_REF_NAME -replace '^v', ''
-          if ($v -notmatch '^\d+\.\d+\.\d+') { $v = '0.0.0' }
+          $v = $env:OVERSEER_VERSION
+          if ($v -notmatch '^\d+\.\d+\.\d+$') { $v = '0.0.0' }
           ./installer/build-installer.ps1 -Version $v
           Copy-Item dist/Overseer-Setup-* .
 

@@ -1,0 +1,29 @@
+[package]
+name = "overseer-app"
+description = "An unofficial desktop companion for Claude Code: see what every session is doing and control it."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+publish = false
+
+[[bin]]
+name = "Overseer"
+path = "src/main.rs"
+
+[dependencies]
+overseer-core = { path = "../core" }
+indexmap = { version = "2", features = ["serde"] }
+serde.workspace = true
+serde_json.workspace = true
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-dialog = "2"
+tauri-plugin-single-instance = "2"
+
+[target.'cfg(windows)'.dependencies]
+tauri-winrt-notification = "0.7"
+
+[build-dependencies]
+tauri-build = "2"

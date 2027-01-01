@@ -1,10 +1,10 @@
 # Draws Overseer's icons (Windows dev tool; the outputs are committed, so other platforms don't need it).
-#   overseer.ico / overseer-256.png   app icon: slate tile, ivory ring and dot, clay satellite (Claude palette)
+#   icon.ico / icon.png   app icon: slate tile, ivory ring and dot, clay satellite (Claude palette)
 #   tray-idle.png / tray-working.png / tray-attention.png   32px tray variants (status dot colour)
 # Run:  powershell -File assets\make-icon.ps1
 Add-Type -AssemblyName System.Drawing
 $here = Split-Path -Parent $MyInvocation.MyCommand.Path
-$out = Join-Path $here '..\src\Overseer.App\Assets'
+$out = Join-Path $here '..\crates\app\icons'
 New-Item -ItemType Directory -Force $out | Out-Null
 
 function C($a, $r, $g, $b) { [System.Drawing.Color]::FromArgb($a, $r, $g, $b) }
@@ -51,7 +51,7 @@ $pngs = @()
 foreach ($s in $sizes) {
     $b = Draw-Icon $s $null
     $ms = New-Object System.IO.MemoryStream; $b.Save($ms, [System.Drawing.Imaging.ImageFormat]::Png); $pngs += , $ms.ToArray()
-    if ($s -eq 256) { $b.Save((Join-Path $out 'overseer-256.png'), [System.Drawing.Imaging.ImageFormat]::Png) }
+    if ($s -eq 256) { $b.Save((Join-Path $out 'icon.png'), [System.Drawing.Imaging.ImageFormat]::Png) }
     $b.Dispose()
 }
 $o = New-Object System.IO.MemoryStream; $bw = New-Object System.IO.BinaryWriter $o
@@ -63,10 +63,10 @@ for ($i = 0; $i -lt $sizes.Count; $i++) {
     $bw.Write([UInt32]$pngs[$i].Length); $bw.Write([UInt32]$offset); $offset += $pngs[$i].Length
 }
 foreach ($p in $pngs) { $bw.Write($p) }
-[System.IO.File]::WriteAllBytes((Join-Path $out 'overseer.ico'), $o.ToArray())
+[System.IO.File]::WriteAllBytes((Join-Path $out 'icon.ico'), $o.ToArray())
 
 Save-Png (Draw-Icon 64 (C 255 0xB0 0xAE 0xA5)) 'tray-idle.png'
 Save-Png (Draw-Icon 64 (C 255 0x6A 0x9B 0xCC)) 'tray-working.png'
 Save-Png (Draw-Icon 64 (C 255 0xD9 0x77 0x57)) 'tray-attention.png'
-Copy-Item (Join-Path $out 'overseer-256.png') (Join-Path $here 'icon.png') -Force
+Copy-Item (Join-Path $out 'icon.png') (Join-Path $here 'icon.png') -Force
 Write-Host "Icons written to $out"

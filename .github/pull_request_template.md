@@ -4,8 +4,8 @@
 
 ## Checklist
 
-- [ ] Tests added or updated for changes in `Overseer.Core`
-- [ ] `dotnet test` passes
+- [ ] Tests added or updated for changes in `crates/core`
+- [ ] `cargo test --workspace` passes, and `cargo clippy` and `cargo fmt` are happy
 - [ ] Screenshot attached for UI changes (taken with `--demo`)
 - [ ] Settings are only changed through documented Claude Code keys or the `claude` CLI
 - [ ] No new network calls, no credential access

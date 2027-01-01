@@ -4,6 +4,18 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+## [0.4.0]
+
+### Changed
+- Overseer is rewritten in Rust with [Tauri](https://tauri.app); earlier versions used .NET and Avalonia. It looks and works the same, and keeps your settings, presets, prices and usage history.
+- Reading sessions no longer happens on the window's thread, so the window stays responsive while Overseer catches up with large transcripts.
+- The hook, status line and permission commands that Claude Code runs start about ten times faster.
+- The installer is a fraction of its former size. The window needs Microsoft Edge WebView2, which Windows 11 and up-to-date Windows 10 include.
+- Extensions are now small web pages in a sandbox (`~/.overseer/extensions`) instead of .NET libraries. Existing extensions need to be rewritten; see docs/EXTENSIONS.md.
+
+### Fixed
+- Token counts, costs and model calls were too high for long sessions: a reply that Claude Code wrote to the transcript again much later was counted twice. Totals you see after updating can be clearly lower than before. Conversations that Claude Code has already deleted keep the old, higher count, because there is nothing left to recount.
+
 ## [0.3.3] - 2026-11-25
 
 ### Added

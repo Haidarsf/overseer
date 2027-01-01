@@ -42,7 +42,7 @@ The one request it makes itself is the **update check** (Settings → Updates, o
 
 Some actions run the official `claude` command, which may use the network: listing or installing plugins, and checking, adding or removing MCP servers. They only run when you click them.
 
-Desktop notifications go through your operating system's notification service. On Windows they're shown via PowerShell. Notification text includes the session title.
+Desktop notifications go through your operating system's notification service. Notification text includes the session title.
 
 ## Hide private info
 

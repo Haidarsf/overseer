@@ -1,29 +1,33 @@
 # Builds and tests the Windows installer.
-#   pwsh installer/build-installer.ps1 -Version 0.3.3 [-SkipTest]
-# Needs the .NET 8 SDK and Inno Setup 6 (choco install innosetup, or winget install JRSoftware.InnoSetup).
+#   pwsh installer/build-installer.ps1 [-Version 0.4.0] [-SkipTest]
+# Needs Rust and Inno Setup 6 (choco install innosetup, or winget install JRSoftware.InnoSetup).
+# The test installs Overseer for the current user and removes it again, so use -SkipTest if you have it installed.
 param(
-    [string]$Version = "0.0.0",
-    [string]$Rid = "win-x64",
+    [string]$Version = "",
+    [string]$Iscc = "",
     [switch]$SkipTest
 )
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
-$publish = Join-Path $root "out\overseer-$Rid"
+$publish = Join-Path $root "out\overseer-win-x64"
 $dist = Join-Path $root "dist"
-New-Item -ItemType Directory -Force $dist | Out-Null
+if (-not $Version) { $Version = [regex]::Match((Get-Content (Join-Path $root 'Cargo.toml') -Raw), '(?m)^version = "([^"]+)"').Groups[1].Value }
+New-Item -ItemType Directory -Force $dist, $publish | Out-Null
 
-Write-Host "Publishing $Rid $Version"
-dotnet publish (Join-Path $root 'src\Overseer.App\Overseer.App.csproj') -c Release -r $Rid --self-contained true `
-    -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true `
-    -p:DebugType=none -p:Version=$Version -o $publish
-if ($LASTEXITCODE -ne 0) { throw "dotnet publish failed" }
+Write-Host "Building Overseer $Version"
+$env:OVERSEER_VERSION = $Version
+cargo build --release --locked -p overseer-app --target x86_64-pc-windows-msvc --manifest-path (Join-Path $root 'Cargo.toml')
+if ($LASTEXITCODE -ne 0) { throw "cargo build failed" }
+Copy-Item (Join-Path $root 'target\x86_64-pc-windows-msvc\release\Overseer.exe') $publish -Force
 
-$iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $iscc) { throw "Inno Setup 6 not found. Install it with: choco install innosetup  (or winget install JRSoftware.InnoSetup)" }
+if (-not $Iscc) {
+    $Iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe", "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+}
+if (-not $Iscc) { throw "Inno Setup 6 not found. Install it with: choco install innosetup  (or winget install JRSoftware.InnoSetup), or pass -Iscc <path to ISCC.exe>" }
 
-Write-Host "Building installer with $iscc"
-& $iscc "/DAppVersion=$Version" "/DSourceDir=$publish" "/DOutputDir=$dist" (Join-Path $PSScriptRoot 'overseer.iss')
+Write-Host "Building installer with $Iscc"
+& $Iscc "/DAppVersion=$Version" "/DSourceDir=$publish" "/DOutputDir=$dist" (Join-Path $PSScriptRoot 'overseer.iss')
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed" }
 $setup = Join-Path $dist "Overseer-Setup-$Version-x64.exe"
 $hash = (Get-FileHash $setup -Algorithm SHA256).Hash.ToLower()
@@ -44,7 +48,7 @@ $printed = (Get-Content $outFile -Raw).Trim()
 Write-Host "Installed app says: $printed"
 if ($v.ExitCode -ne 0 -or $printed -notlike "Overseer $Version*") { throw "Unexpected --version output: $printed" }
 
-Write-Host "Testing an in-app update (same arguments as Updater.InstallerStart)"
+Write-Host "Testing an in-app update (same arguments as updates::installer_args)"
 $log = Join-Path $env:TEMP 'overseer-update-test.log'
 Remove-Item $log -ErrorAction SilentlyContinue
 # not -Wait: that also waits for every process the installer starts, and the restarted Overseer keeps running

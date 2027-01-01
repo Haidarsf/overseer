@@ -1,18 +1,15 @@
 # build output
-bin/
-obj/
 out/
-publish/
 *.exe
 *.pdb
-*.user
-*.suo
-.vs/
 .idea/
 .vscode/*
 !.vscode/extensions.json
-TestResults/
 *.swp
 .DS_Store
 Thumbs.db
 dist/
+
+# Rust
+/target/
+/crates/app/gen/

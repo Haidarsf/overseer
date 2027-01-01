@@ -3,6 +3,9 @@ PackageVersion: VERSION
 InstallerType: inno
 Scope: user
 UpgradeBehavior: install
+Dependencies:
+  PackageDependencies:
+    - PackageIdentifier: Microsoft.EdgeWebView2Runtime
 Installers:
   - Architecture: x64
     InstallerUrl: https://github.com/Haidarsf/overseer/releases/download/vVERSION/Overseer-Setup-VERSION-x64.exe

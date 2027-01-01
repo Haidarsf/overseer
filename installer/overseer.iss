@@ -1,6 +1,6 @@
 ; Overseer Windows installer (Inno Setup 6).
 ; Built by .github/workflows/release.yml:
-;   iscc /DAppVersion=0.3.3/DSourceDir=out\overseer-win-x64 /DOutputDir=dist installer\overseer.iss
+;   iscc /DAppVersion=0.4.0 /DSourceDir=out\overseer-win-x64 /DOutputDir=dist installer\overseer.iss
 ; Installs per user (no administrator rights needed) into %LOCALAPPDATA%\Programs\Overseer.
 
 #ifndef AppVersion
@@ -31,14 +31,15 @@ ArchitecturesInstallIn64BitMode=x64compatible
 MinVersion=10.0.17763
 OutputDir={#OutputDir}
 OutputBaseFilename=Overseer-Setup-{#AppVersion}-x64
-SetupIconFile=..\src\Overseer.App\Assets\overseer.ico
+SetupIconFile=..\crates\app\icons\icon.ico
 UninstallDisplayIcon={app}\Overseer.exe
 UninstallDisplayName=Overseer
 LicenseFile=..\LICENSE
 WizardStyle=modern
 Compression=lzma2/max
 SolidCompression=yes
-CloseApplications=yes
+; the window hides to the tray when it is asked to close, so a running copy has to be ended to replace it
+CloseApplications=force
 RestartApplications=no
 
 [Languages]
@@ -50,12 +51,16 @@ Name: "startup"; Description: "Start Overseer when I sign in to Windows"; GroupD
 
 [Files]
 Source: "{#SourceDir}\Overseer.exe"; DestDir: "{app}"; Flags: ignoreversion
-Source: "{#SourceDir}\*.dll"; DestDir: "{app}"; Flags: ignoreversion skipifsourcedoesntexist
 Source: "..\README.md"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; DestName: "LICENSE.txt"; Flags: ignoreversion
 
+[InstallDelete]
+; libraries that came with the .NET versions (0.3.x and older)
+Type: files; Name: "{app}\*.dll"
+
 [Icons]
-Name: "{autoprograms}\Overseer"; Filename: "{app}\Overseer.exe"
+; notifications are shown under this id, which Windows looks up in the Start menu shortcut
+Name: "{autoprograms}\Overseer"; Filename: "{app}\Overseer.exe"; AppUserModelID: "io.github.haidarsf.overseer"
 Name: "{autoprograms}\Overseer (demo)"; Filename: "{app}\Overseer.exe"; Parameters: "--demo"; Comment: "Try Overseer on made-up sessions"
 Name: "{autodesktop}\Overseer"; Filename: "{app}\Overseer.exe"; Tasks: desktopicon
 Name: "{userstartup}\Overseer"; Filename: "{app}\Overseer.exe"; Tasks: startup
@@ -79,6 +84,26 @@ begin
   for I := 1 to ParamCount do
     if CompareText(ParamStr(I), '/RELAUNCH') = 0 then
       Result := True;
+end;
+
+// Overseer draws its window with Microsoft Edge WebView2. Windows 11 and up-to-date Windows 10 have it already.
+function HasWebView2: Boolean;
+var
+  Key, Version: String;
+begin
+  Key := 'Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}';
+  Result := (RegQueryStringValue(HKLM32, 'SOFTWARE\' + Key, 'pv', Version) or
+             RegQueryStringValue(HKCU, 'Software\' + Key, 'pv', Version)) and (Version <> '') and (Version <> '0.0.0.0');
+end;
+
+procedure CurStepChanged(CurStep: TSetupStep);
+var
+  Code: Integer;
+begin
+  if (CurStep = ssPostInstall) and not HasWebView2 then
+    if SuppressibleMsgBox('Overseer needs Microsoft Edge WebView2 to show its window, and it isn''t installed on this PC.' + #13#10 +
+                          'Open Microsoft''s download page?', mbConfirmation, MB_YESNO, IDNO) = IDYES then
+      ShellExec('open', 'https://developer.microsoft.com/microsoft-edge/webview2/consumer/', '', '', SW_SHOWNORMAL, ewNoWait, Code);
 end;
 
 procedure CurUninstallStepChanged(CurUninstallStep: TUninstallStep);
