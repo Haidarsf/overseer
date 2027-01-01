@@ -23,7 +23,7 @@ tauri-plugin-dialog = "2"
 tauri-plugin-single-instance = "2"
 
 [target.'cfg(windows)'.dependencies]
-tauri-winrt-notification = "0.7"
+tauri-winrt-notification = "0.9"
 
 [build-dependencies]
 tauri-build = "2"
